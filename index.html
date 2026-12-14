@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Repeat Window — Audio loop comparison</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="fixtures.js"></script>
+  <script defer src="seam.js"></script>
+  <script defer src="wav.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <main class="workbench">
+    <header class="masthead">
+      <div class="mast-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div>
+        <h1>Repeat Window</h1>
+        <p>Keep the start fixed. Move the loop end slightly and listen to the join.</p>
+      </div>
+    </header>
+
+    <section class="settings" aria-label="Source and loop settings">
+      <div class="source-group">
+        <h2>Audio source</h2>
+        <div class="source-controls">
+          <label class="clip-choice"><span>Clip</span>
+            <select id="clip"><option value="pad">Glass Pad</option><option value="pulse">Clock Pulse</option><option value="mix">Pulse + Pad</option></select>
+          </label>
+          <label class="file-action">
+            <span aria-hidden="true" class="file-icon"></span>Open WAV
+            <input id="wav" type="file" accept=".wav,audio/wav,audio/x-wav,audio/wave" aria-label="Open a local WAV file">
+          </label>
+        </div>
+        <p class="source-detail" id="source-info"></p>
+        <p class="source-status" id="file-status" role="status"></p>
+      </div>
+      <div class="window-group">
+        <h2>Loop window</h2>
+        <div class="window-controls">
+          <label><span>Start <small>(ms)</small></span><input id="start-ms" type="number" min="0" step="any" inputmode="decimal"></label>
+          <label><span>End <small>(ms)</small></span><input id="end-ms" type="number" min="0" step="any" inputmode="decimal"></label>
+          <label class="tolerance"><span>End tolerance</span>
+            <select id="tolerance"><option value="0">0 ms</option><option value="2">±2 ms</option><option value="5" selected>±5 ms</option><option value="10">±10 ms</option></select>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <section class="comparison" aria-labelledby="compare-title">
+      <div class="comparison-head">
+        <h2 id="compare-title">Boundary comparison</h2>
+        <div class="transport"><span id="play-state" role="status"></span><button type="button" id="stop" class="stop-button"><i aria-hidden="true"></i>Stop</button></div>
+      </div>
+      <div class="limit-row">
+        <label><input type="checkbox" id="limit"> Keep each channel’s jump at or below its original size</label>
+        <output id="impact" aria-live="polite"></output>
+      </div>
+      <div class="pair">
+        <article class="track original" aria-labelledby="original-heading">
+          <div class="track-head"><h3 id="original-heading"><i aria-hidden="true"></i>Original</h3>
+            <button type="button" id="original-play" class="play-button"><i aria-hidden="true"></i>Play original</button>
+          </div>
+          <div class="scope">
+            <canvas id="original-wave" width="640" height="190" role="img" aria-label="Original loop waveform around the end-to-start join" aria-describedby="original-score original-step">Original loop boundary waveform.</canvas>
+          </div>
+          <dl class="metrics">
+            <div><dt>Seam error</dt><dd id="original-score">—</dd></div>
+            <div><dt>Raw jump</dt><dd id="original-step">—</dd></div>
+            <div><dt>Loop length</dt><dd id="original-duration">—</dd></div>
+          </dl>
+        </article>
+        <article class="track selected" aria-labelledby="selected-heading">
+          <div class="track-head"><h3 id="selected-heading"><i aria-hidden="true"></i>Selected</h3>
+            <button type="button" id="selected-play" class="play-button"><i aria-hidden="true"></i>Play selected</button>
+          </div>
+          <div class="scope">
+            <canvas id="selected-wave" width="640" height="190" role="img" aria-label="Selected loop waveform around the end-to-start join" aria-describedby="selected-score selected-step">Selected loop boundary waveform.</canvas>
+          </div>
+          <dl class="metrics">
+            <div><dt>Seam error</dt><dd id="selected-score">—</dd></div>
+            <div><dt>Raw jump</dt><dd id="selected-step">—</dd></div>
+            <div><dt>Loop length</dt><dd id="selected-duration">—</dd></div>
+          </dl>
+        </article>
+      </div>
+      <div class="comparison-foot">
+        <div class="endpoints">
+          <div class="shift"><span>Set end to <small>(exclusive)</small></span><strong id="end-frame">—</strong></div>
+          <div class="shift"><span>End shift</span><strong id="shift">—</strong></div>
+        </div>
+        <p>Seam error measures how much the slope changes at the join. Raw jump measures the last-to-first sample change as a percentage of full scale. Both show the worst channel.</p>
+      </div>
+    </section>
+    <footer>WAV files are processed on this device.</footer>
+  </main>
+</body>
+</html>
