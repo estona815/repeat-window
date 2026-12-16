@@ -46,11 +46,12 @@
   function make(id) {
     if (id === "pad") return render("Glass Pad", 24576, 4608, 20064, 5, pad);
     if (id === "pulse") return render("Clock Pulse", 38400, 9600, 28800, 0, pulse);
-    if (id === "mix") {
+    if (id === "mix" || id === "swap") {
+      const trade = id === "swap";
       const pulse = make("pulse"), pad = make("pad");
       const channels = pulse.channels.map((c,k) => Float32Array.from(
-        c.subarray(7200,29280), (x,i) => x + 0.10 * pad.channels[k][i+2208]));
-      return {name:"Pulse + Pad", channels, sampleRate, start:2400, end:21600, radiusMs:5};
+        c.subarray(7200,29280), (x,i) => x + (trade ? 0.20 : 0.10) * pad.channels[k][i+2208]));
+      return {name:trade ? "Stereo trade-off" : "Pulse + Pad", channels, sampleRate, start:2400, end:trade ? 21602 : 21600, radiusMs:5};
     }
     throw new RangeError("Unknown audio example: " + id);
   }

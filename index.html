@@ -26,7 +26,7 @@
         <h2>Audio source</h2>
         <div class="source-controls">
           <label class="clip-choice"><span>Clip</span>
-            <select id="clip"><option value="pad">Glass Pad</option><option value="pulse">Clock Pulse</option><option value="mix">Pulse + Pad</option></select>
+            <select id="clip"><option value="pad">Glass Pad</option><option value="pulse">Clock Pulse</option><option value="mix">Pulse + Pad</option><option value="swap">Stereo trade-off</option></select>
           </label>
           <label class="file-action">
             <span aria-hidden="true" class="file-icon"></span>Open WAV
@@ -85,6 +85,12 @@
           </dl>
         </article>
       </div>
+      <section id="jumps" hidden aria-label="Jump by channel">
+        <h3>Raw jump by channel</h3>
+        <p>Original → selected, as a percentage of full scale. The limit compares unrounded values.</p>
+        <div id="sides"></div>
+        <p id="masked" hidden>The maximum did not increase, but one channel got a larger jump. Try the channel limit above.</p>
+      </section>
       <div class="comparison-foot">
         <div class="endpoints">
           <div class="shift"><span>Set end to <small>(exclusive)</small></span><strong id="end-frame">—</strong></div>

@@ -117,3 +117,11 @@ footer { margin-top: 21px; font-size: .76rem; color: var(--muted); }
 .limit-row label {cursor:pointer;font-weight:650}
 #limit {accent-color:#176052;vertical-align:middle;width:18px;height:18px}
 #impact[data-risk="true"] {color:#8c361a;font-weight:650}
+
+#jumps {margin:16px 0;padding:14px 16px;border:1px solid var(--rule);border-radius:8px;background:var(--panel)}
+#jumps p {font-size:.85rem;line-height:1.45;margin:6px 0}
+#sides {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:8px 22px}
+#sides div {display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 10px;border-top:1px solid var(--rule);padding-top:8px;font-size:.86rem}
+#sides span {font-family:var(--mono);overflow-wrap:anywhere}
+#sides strong {margin-left:auto;color:#17604c}
+#sides [data-up="true"] strong,#jumps #masked {color:#8c361a;font-weight:700}

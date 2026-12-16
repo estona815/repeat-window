@@ -120,10 +120,29 @@
     for (const id of ["original-score","selected-score","original-step","selected-step","shift","selected-duration","original-duration"]) $(id).textContent = "—";
     const impact = $("impact");
     impact.textContent = "";
+    $("sides").replaceChildren();
+    $("jumps").hidden = !solution;
+    $("masked").hidden = true;
     if (solution) {
       const {start, originalEnd, end, shift, original, selected} = solution;
-      const risk = source.channels.some(c =>
-        Math.abs(c[start]-c[end-1]) > Math.abs(c[start]-c[originalEnd-1]));
+      let risk = false;
+      source.channels.forEach((c, index) => {
+        const before = Math.abs(c[start] - c[originalEnd - 1]);
+        const after = Math.abs(c[start] - c[end - 1]);
+        const up = after > before;
+        if (up) risk = true;
+        const row = document.createElement("div");
+        row.dataset.up = String(up);
+        const side = document.createElement("b");
+        side.textContent = source.channels.length === 1 ? "Mono" : index ? "Right" : "Left";
+        const values = document.createElement("span");
+        values.textContent = pct(before) + " → " + pct(after);
+        const change = document.createElement("strong");
+        change.textContent = up ? "Larger" : after < before ? "Smaller" : "Same";
+        row.append(side, values, change);
+        $("sides").append(row);
+      });
+      $("masked").hidden = !(risk && selected.step <= original.step);
       const offset = Math.abs(samplesToMs(64 * shift)).toFixed(2);
       impact.dataset.risk = String(risk);
       impact.textContent = (risk ? "Jump grows on at least one channel. " : "") +
