@@ -194,7 +194,22 @@
     const divisor = 10n ** BigInt(power);
     return Number((2n * numerator + divisor) / (2n * divisor));
   }
+  // Bind built-in controls to this navigation entry. Never store WAV bytes or names.
+  let restoring = true;
+  const controls = ["clip","start-ms","end-ms","tolerance","limit"];
+  for (const id of controls) $(id).autocomplete = "off";
+  function remember() {
+    if (restoring) return;
+    const clip = $("clip").value;
+    const loop = clip === "imported" ? {clip} : {
+      clip, start:$("start-ms").value, end:$("end-ms").value,
+      tolerance:$("tolerance").value, limit:$("limit").checked
+    };
+    try { history.replaceState({...history.state, repeatWindow:loop}, ""); }
+    catch { /* Storage restrictions must not block local analysis. */ }
+  }
   function update() {
+    remember();
     halt("Ready");
     const frame = id => markerFrame($(id), source.sampleRate);
     try {
@@ -332,7 +347,32 @@
   $("stop").addEventListener("click", () => halt());
   window.addEventListener("pagehide", () => { cancelRead(); halt(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden) halt(); });
-  load(RepeatFixtures.make($("clip").value));
+  function restore() {
+    restoring = true;
+    const entry = history.state?.repeatWindow;
+    const builtIn = ["pad","mix","pulse","swap"].includes(entry?.clip);
+    $("clip").value = builtIn ? entry.clip : "pad";
+    $("limit").checked = builtIn && entry.limit === true;
+    load(RepeatFixtures.make($("clip").value));
+    if (builtIn) {
+      $("start-ms").value = entry.start;
+      $("end-ms").value = entry.end;
+      $("tolerance").value = entry.tolerance;
+      update();
+    } else if (entry?.clip === "imported") {
+      $("start-ms").value = $("end-ms").value = "";
+      update();
+      $("file-status").textContent = "Local audio was not retained. Reopen your WAV or choose an example.";
+    }
+    restoring = false;
+  }
+  restore();
+  window.addEventListener("pageshow", event => {
+    if (event.persisted && source === imported) {
+      $("clip").value = "imported";
+      update();
+    } else restore();
+  });
   if (window.ResizeObserver) new ResizeObserver(drawPair).observe($("original-wave"));
   else window.addEventListener("resize", drawPair);
 })();
