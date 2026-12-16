@@ -178,9 +178,25 @@
     link.remove();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
   };
+  // Decimal marker text is in ms. Resolve exact half frames toward the later frame.
+  // Example: 0.58 ms at 25 kHz is 14.5 frames, not 14.499999999999998.
+  function markerFrame(input, rate) {
+    const value = input.valueAsNumber;
+    if (!Number.isFinite(value) || value < 0 || value > 60000) return NaN;
+    if (value < 0.000001) return 0; // below half a frame at every accepted rate
+    const [base, exponent = "0"] = input.value.toLowerCase().split("e");
+    const [whole, fraction = ""] = base.split(".");
+    const digits = (whole + fraction).replace(/^0+/, "");
+    const power = fraction.length + 3 - Number(exponent);
+    if (digits.length > 128 || !Number.isInteger(power) || Math.abs(power) > 150) return NaN;
+    const numerator = BigInt(digits) * BigInt(rate);
+    if (power < 0) return Number(numerator * 10n ** BigInt(-power));
+    const divisor = 10n ** BigInt(power);
+    return Number((2n * numerator + divisor) / (2n * divisor));
+  }
   function update() {
     halt("Ready");
-    const frame = id => Math.round($(id).valueAsNumber * source.sampleRate / 1000);
+    const frame = id => markerFrame($(id), source.sampleRate);
     try {
       if ($("start-ms").valueAsNumber < 0) throw new RangeError();
       solution = RepeatSeam.analyze(source.channels, frame("start-ms"), frame("end-ms"),
@@ -249,6 +265,7 @@
     range.textContent = save.disabled ? "" :
       "Frames " + solution.start + " to " + (solution.end-1) + " inclusive · " +
       (solution.end-solution.start) + " frames at " + source.sampleRate + " Hz. " +
+      "Requested start " + solution.start + ", end " + solution.originalEnd + " (exclusive). Half frames round up. " +
       (source.raw ? "Source sample format. " : "32-bit float. ") +
       "One dry pass, no preview gain or metadata. Start playback at low volume.";
     for (const button of markers) button.disabled = Boolean(reading) || !solution;
