@@ -4,6 +4,7 @@
   const $ = id => document.getElementById(id);
   const originalButton = $("original-play"), selectedButton = $("selected-play");
   let source, solution, imported, audio, playing, version = 0, fileVersion = 0;
+  let reading = null;
   let previewScale = 1;
   const samplesToMs = frames => frames * 1000 / source.sampleRate;
   const duration = frames => samplesToMs(frames).toFixed(3) + " ms";
@@ -30,7 +31,7 @@
     playbackState(null, message);
   }
   async function play(which) {
-    if (!solution) return;
+    if (reading || !solution) return;
     halt();
     const ticket = version;
     const result = solution, clip = source;
@@ -115,7 +116,7 @@
     } catch {
       solution = null;
     }
-    for (const button of markers) button.disabled = !solution;
+    syncPlayButtons();
     if ($("end-frame")) $("end-frame").textContent = solution ? duration(solution.end) + " (frame " + solution.end.toLocaleString("en-US") + ")" : "—";
     for (const id of ["original-score","selected-score","original-step","selected-step","shift","selected-duration","original-duration"]) $(id).textContent = "—";
     const impact = $("impact");
@@ -171,20 +172,47 @@
       source.sampleRate/1000 + " kHz · " + (source.channels[0].length/source.sampleRate).toFixed(3) + " s";
     update();
   }
-  $("clip").addEventListener("change", () => {
+  function syncPlayButtons() {
+    for (const button of markers) button.disabled = Boolean(reading) || !solution;
+  }
+  function cancelRead() {
     fileVersion++;
+    const previous = reading;
+    reading = null;
+    if (previous) previous.abort();
     $("file-status").textContent = "";
+    syncPlayButtons();
+  }
+  $("clip").addEventListener("change", () => {
+    cancelRead();
     load($("clip").value === "imported" ? imported : RepeatFixtures.make($("clip").value));
   });
   $("wav").addEventListener("change", async () => {
     const file = $("wav").files[0];
     if (!file) return;
     $("wav").value = "";
-    const ticket = ++fileVersion;
+    cancelRead();
+    halt();
+    const ticket = fileVersion;
+    const reader = new FileReader();
+    reading = reader;
+    syncPlayButtons();
+    $("file-status").textContent = "Reading locally. Choose another clip to cancel.";
+    let timer;
     try {
-      if (file.size > 48*1024*1024) throw new Error("Choose a WAV smaller than 48 MiB.");
-      const data = RepeatWav.decode(await file.arrayBuffer());
+      if (file.size > 48*1024*1024) throw new Error("Choose a WAV up to 48 MiB.");
+      const bytes = await new Promise((resolve, reject) => {
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("The browser could not read this file. Choose a local copy or try a built-in example."));
+        reader.onabort = () => reject(new Error("File reading stopped."));
+        timer = setTimeout(() => {
+          reject(new Error("Reading timed out. Try a smaller local file."));
+          reader.abort();
+        }, 15000);
+        reader.readAsArrayBuffer(file);
+      });
       if (ticket !== fileVersion) return;
+      const data = RepeatWav.decode(bytes);
       const last = data.channels[0].length;
       imported = {...data, name:file.name, start:0, end: Math.min(last, Math.round(data.sampleRate*0.5)), radiusMs:5};
       let option = $("clip").querySelector('option[value="imported"]');
@@ -192,14 +220,22 @@
       option.textContent = file.name; $("clip").value = "imported";
       load(imported); $("file-status").textContent = "Opened locally.";
     } catch (error) {
-      if (ticket === fileVersion) $("file-status").textContent = error.message + " The current clip is still loaded.";
+      if (ticket === fileVersion) {
+        $("file-status").textContent = error.message + " Still selected: " + source.name + ".";
+      }
+    } finally {
+      clearTimeout(timer);
+      if (ticket === fileVersion) {
+        reading = null;
+        syncPlayButtons();
+      }
     }
   });
   for (const id of ["start-ms", "end-ms", "tolerance", "limit"]) $(id).addEventListener("input", update);
   originalButton.addEventListener("click", () => play(originalButton));
   selectedButton.addEventListener("click", () => play(selectedButton));
   $("stop").addEventListener("click", () => halt());
-  window.addEventListener("pagehide", () => halt());
+  window.addEventListener("pagehide", () => { cancelRead(); halt(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden) halt(); });
   load(RepeatFixtures.make($("clip").value));
   if (window.ResizeObserver) new ResizeObserver(drawPair).observe($("original-wave"));
