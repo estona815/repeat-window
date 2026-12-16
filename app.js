@@ -272,13 +272,28 @@
     }
     drawPair();
   }
+  // An imported loop can be longer than the initial half-second edit window.
+  const whole = document.createElement("button");
+  whole.id = "use-whole";
+  whole.type = "button";
+  whole.className = "play-button";
+  whole.textContent = "Use entire WAV · 0 ms tolerance";
+  whole.style.display = "none";
+  $("file-status").after(whole);
+  whole.addEventListener("click", () => {
+    if (reading || !source.raw) return;
+    $("start-ms").value = "0";
+    $("end-ms").value = $("end-ms").max;
+    $("tolerance").value = "0";
+    update();
+  });
   function load(clip) {
     source = clip;
     previewScale = Math.max(1, clip.peak ?? 1);
     const limit = String(samplesToMs(source.channels[0].length));
     for (const [id, index] of [["start-ms", source.start], ["end-ms", source.end]]) {
       $(id).max = limit;
-      $(id).value = Number(samplesToMs(index).toFixed(6));
+      $(id).value = Math.min(Number(limit), Number(samplesToMs(index).toFixed(6)));
     }
     $("tolerance").value = String(source.radiusMs);
     $("source-info").textContent = (source.channels.length === 1 ? "Mono" : "Stereo") + " · " +
@@ -318,6 +333,8 @@
       "). Preview is scaled down. The float WAV keeps this level and may clip on playback. ";
   }
   function syncPlayButtons() {
+    whole.style.display = source?.raw ? "inline-flex" : "none";
+    whole.disabled = Boolean(reading);
     save.disabled = Boolean(reading) || !solution;
     range.textContent = save.disabled ? "" :
       peakNotice(source, solution.start, solution.end) +

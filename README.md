@@ -10,6 +10,12 @@ Open `index.html` directly in a current browser with Web Audio. Everything runs 
 - In **Clock Pulse**, let the two beats repeat. At 150 bpm the window lasts 800 ms. The 0 ms tolerance preserves that exact length. Increase the allowance to explore what the numerical score would favor if timing could change.
 - Open a local mono or stereo WAV to try your own markers. Choose an uncompressed PCM WAV (8, 16, 24 or 32 bit) or a 32-bit float WAV at 8–96 kHz, up to 60 seconds and 48 MiB. The decoder preserves the original sample rate and finite Float32 samples, including values above 0 dBFS. NaN and infinity are rejected. Seam scores and full-scale percentages use the original samples. For over-range clips, both previews and both waveform panels use the same scale based on the peak across the entire file and both channels, even when that peak is outside the chosen loop. The panels show their shared vertical scale in full-scale units. Set a start, end and tolerance, then copy the selected exclusive end into your editor. The original file stays on your device.
 
+## Reopen a saved loop without trimming it again
+
+Open WAV starts with up to 500 ms and a ±5 ms search. To keep the entire recording, choose **Use entire WAV · 0 ms tolerance** before saving. This sets the start to zero and the end to the exact file length. The sampler gets one dry pass. The editor does not retain metadata or loop tags.
+
+Run `python3 -B roundtrip.py` with Python 3.9+, Playwright, Chromium and WebKit. It downloads the three Pulse + Pad selections locally, checks the timing and waveform changes from the saved samples, then imports each file and compares the second export with the first. All examples are synthetic. This does not test a hardware sampler or listener preference.
+
 ## What the numbers measure
 
 For each channel, take the last two samples before the end and the first two after the wrap. There are three sample-to-sample changes across these four values. **Seam error** is the range of those changes divided by four, expressed as a percentage. **Raw jump** is the absolute change from the last sample to the first, expressed as a percentage of full scale. Both readings use the worst channel. The search minimizes seam error, keeps the nearest end on ties and keeps the earlier end if two tied candidates are equally far from the requested end. The search respects file boundaries and a minimum four-frame loop.
