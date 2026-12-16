@@ -1,0 +1,111 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Repeat Window · Blind timing test</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:790px;padding:28px 5%;background:#101721;color:#edf2f5;font:16px/1.58 system-ui;word-break:keep-all}
+header,.flex{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}header{font:700 13px monospace;letter-spacing:1px;color:#83e3c7;border-bottom:1px solid #39444c;padding-bottom:15px}
+h1{font-size:clamp(26px,5vw,39px);letter-spacing:-1px;line-height:1.25;margin:24px 0 10px}h2{font-size:19px}p{margin:9px 0}section{background:#1b2736;padding:5%;border-radius:18px;margin:20px 0}
+small,summary{color:#b2c1d1}button,input,summary{cursor:pointer}button{border-radius:10px;padding:13px;border:1px solid #566778;background:#26384d;color:#fff;font:600 16px system-ui}
+button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible{outline:3px solid #ffd596}
+.play{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:20px 0 9px}.play button{font:600 32px monospace;padding:18px 0}.play span{display:block;font:13px system-ui;margin-top:6px}
+.play button.active,#begin{background:#83e3c7;color:#112224}.play button.done{border-color:#83e3c7}
+progress{width:100%;height:10px;accent-color:#83e3c7}input{max-width:100%;accent-color:#83e3c7}
+#status{font-size:14px;color:#bdeadd;min-height:2em}#answers{display:flex;gap:10px}#answers button{flex:1}
+th,td{padding:9px 3px;border-bottom:1px solid #445463;text-align:left}table{width:100%;font-size:14px;border-collapse:collapse}a{color:#83e3c7}
+</style>
+<header><b>REPEAT WINDOW / ABX</b><span>150 BPM · STEREO</span></header>
+<h1>Can you hear the drift?</h1>
+<p>Listen to A and B, then decide which one matches X. Each clip is 3.2 seconds. You can replay any clip.</p>
+<section id="intro"><h2>Choose a comparison</h2>
+<p>Keep your device volume low. The reference is the original 800 ms loop. Compare it with one edit per session.</p>
+<label><input type="radio" name="mode" value="free" checked> Trim 16 frames · 42.67 ms early after 64 loops</label><br>
+<label><input type="radio" name="mode" value="limited"> Trim 3 frames · 8 ms early after 64 loops</label>
+<p>The same pulse and pad play near the start or 48 seconds in, with or without a steady click. Listen for the kick against the click. Order changes randomly. Answers appear after eight trials.</p>
+<button id="begin">Start listening</button></section>
+<section id="test" hidden>
+<div class="flex"><b id="trial"></b><span id="condition"></span></div>
+<progress id="progress" max="8" value="0" aria-label="Trials completed"></progress>
+<div class="play"><button id="a">A<span></span></button><button id="b">B<span></span></button><button id="x">X<span></span></button></div>
+<p role="status" id="status"></p>
+<div class="flex"><label>Volume <input type="range" id="gain" min="0" max="50" value="14"></label><button id="stop">Stop</button></div>
+<h2>Which clip matches X?</h2>
+<div id="answers"><button id="xa" disabled>X is A</button><button id="xb" disabled>X is B</button></div></section>
+<section id="review" hidden><h2 id="score"></h2><table><thead><tr><th>Time</th><th>Click</th><th>matches</th></tr></thead><tbody id="stats"></tbody></table>
+<p>These are matches in one short session. A guess has a one-in-two chance of matching. This exercise cannot establish preference or listening ability.</p>
+<details><summary>Reveal each trial</summary><ol id="rows"></ol></details>
+<p id="timing"></p>
+<button id="again">Clear results and restart</button></section>
+<small>Pulse + Pad · synthetic stereo at 24 kHz. Free-running loops with a 100 ms lead-in and matching fades. No microphone, uploads or stored answers. Reload to clear this session. Built with OpenAI Codex.</small>
+<p><a href="index.html">Return to the loop editor</a></p>
+<script src="fixtures.js"></script><script src="seam.js"></script>
+<script>
+const $=id=>document.getElementById(id),src=RepeatFixtures.make('mix'),rate=src.sampleRate;
+const cut=RepeatSeam.analyze(src.channels,src.start,src.end,120,false);
+const limited=RepeatSeam.analyze(src.channels,src.start,src.end,3,false);
+const lengths=[src.end-src.start,cut.end-src.start];
+if(limited.end-src.start!==19197)throw Error('timing budget');
+if(lengths.join()!= '19200,19184'||rate!==24000)throw Error('source');
+function audio(side,late,click,ch){
+ const count=76800,origin=(late?60:0)*19200-2400,n=lengths[side],out=new Float32Array(count);
+ for(let i=0;i<count;i++){
+  const t=origin+i,k=((t%9600)+9600)%9600;
+  const tick=click&&k<720?.16*Math.sin(2*Math.PI*1300*k/rate)*Math.exp(-k/140):0;
+  const sample=src.channels[ch][src.start+((t%n)+n)%n];
+  out[i]=(sample+tick)*Math.min(1,i/240,(count-1-i)/240)
+ }
+ return out
+}
+function random(n){const m=4294967296-4294967296%n;let x;do{x=crypto.getRandomValues(new Uint32Array(1))[0]}while(x>=m);return x%n}
+let ctx,gain,node,plan,trial,heard,order,locked=false;
+const ids=['a','b','x'];
+function update(){
+ ids.forEach((key,i)=>{const el=$(key);el.disabled=locked;el.classList.toggle('done',heard.has(i));el.querySelector('span').textContent=heard.has(i)?'Played':'Play'});
+ for(const id of ['xa','xb'])$(id).disabled=locked||heard.size!==3;
+ $('stop').disabled=!locked;
+}
+function stop(){
+ if(node){node.onended=null;node.stop();node.disconnect();node=null}
+ locked=false;ids.forEach(k=>$(k).classList.remove('active'));update();$('status').textContent='Stopped. Play the clip again to finish it.'
+}
+function next(){
+ const a=random(2);order=[a,1-a,random(2)];heard=new Set();
+ const t=plan[trial];$('trial').textContent=(trial+1)+' / 8';$('progress').value=trial;
+ $('condition').textContent=(t.late?'48 s':'Start')+' · Click '+(t.click?'on':'off');
+ $('status').textContent='Play A, B and X all the way through.';update()
+}
+$('begin').onclick=()=>{
+ lengths[1]=(document.querySelector('input:checked').value==='free'?cut:limited).end-src.start;
+ $('timing').textContent='The edit removed '+(19200-lengths[1])+' frames. At the 60th wrap it is '+((19200-lengths[1])*60/24).toFixed(1)+' ms early. The click stays on the original grid.';
+ ctx??=new AudioContext();ctx.resume();
+ if(!gain){gain=ctx.createGain();gain.connect(ctx.destination)}
+ gain.gain.value=+$('gain').value/100;
+ plan=Array.from({length:8},(_,i)=>({late:!!(i&2),click:!!(i&1)}));
+ for(let i=7;i>0;i--){let j=random(i+1);[plan[i],plan[j]]=[plan[j],plan[i]]}
+ trial=0;$('intro').hidden=true;$('test').hidden=false;next();$('a').focus()
+};
+$('gain').oninput=()=>gain.gain.setTargetAtTime(+$('gain').value/100,ctx.currentTime,.01);
+$('stop').onclick=stop;
+ids.forEach((id,i)=>$(id).onclick=()=>{
+ if(locked)return;ctx.resume();locked=true;update();$(id).classList.add('active');$('status').textContent=id.toUpperCase()+' playing';
+ const t=plan[trial],buf=ctx.createBuffer(2,76800,rate);
+ for(let ch=0;ch<2;ch++)buf.copyToChannel(audio(order[i],t.late,t.click,ch),ch);
+ node=ctx.createBufferSource();node.buffer=buf;node.connect(gain);
+ const current=node;node.onended=()=>{if(current!==node)return;node.disconnect();node=null;locked=false;heard.add(i);$(id).classList.remove('active');update();$('status').textContent=heard.size===3?'Choose the clip that matches X.':'Play the remaining clips.'};
+ node.start()
+});
+function answer(i){
+ if(locked||heard.size!==3)return;
+ Object.assign(plan[trial],{a:order[0],correct:order.indexOf(order[2]),choice:i});
+ if(++trial<8){next();$('a').focus();return}
+ $('test').hidden=true;$('review').hidden=false;
+ const count=items=>items.filter(t=>t.correct===t.choice).length;
+ $('score').textContent=count(plan)+' of 8 correct';$('score').tabIndex=-1;$('score').focus();
+ for(let k=0;k<4;k++){
+  const subset=plan.filter(t=>t.late===!!(k&2)&&t.click===!!(k&1));
+  $('stats').innerHTML+='<tr><td>'+(k&2?'48 s':'Start')+'</td><td>'+(k&1?'on':'off')+'</td><td>'+count(subset)+' / 2</td></tr>'
+ }
+ for(const t of plan){const li=document.createElement('li');li.textContent='Original '+(t.a?'B':'A')+' · X '+(t.correct?'B':'A')+' · Your answer '+(t.choice?'B':'A');$('rows').append(li)}
+}
+$('xa').onclick=()=>answer(0);$('xb').onclick=()=>answer(1);
+$('again').onclick=()=>location.reload();
+</script></html>
