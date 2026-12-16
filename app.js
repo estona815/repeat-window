@@ -106,6 +106,78 @@
     draw($("original-wave"), solution?.originalEnd, "#ffb379");
     draw($("selected-wave"), solution?.end, "#76e4c3");
   }
+  // Keep the uploaded data bytes, including PCM bits below Float32 precision.
+  // Match the first format and first data chunk selected by RepeatWav.decode.
+  function originalAudio(bytes) {
+    const view = new DataView(bytes);
+    let fmt, data;
+    for (let p = 12; p < view.getUint32(4,true)+8;) {
+      const tag = view.getUint32(p), size = view.getUint32(p+4,true);
+      if (tag === 0x666d7420 && !fmt && size >= 16) fmt = p+8;
+      if (tag === 0x64617461 && !data) data = p+8;
+      if (fmt && data) break;
+      p += 8 + size + size%2;
+    }
+    const type = view.getUint16(fmt,true);
+    const ext = type === 65534;
+    return {bytes, data, type, ext,
+      floating:(ext ? view.getUint32(fmt+24,true) : type) === 3,
+      bits:view.getUint16(fmt+14,true),
+      extension:ext ? new Uint8Array(bytes,fmt+18,22) : null};
+  }
+  function loopFile({sampleRate,channels,raw}, {start,end}) {
+    const n = end-start, count = channels.length;
+    const {bits,type,ext,floating} = raw || {bits:32,type:3,ext:false,floating:true};
+    const stride = bits*count/8, size = n*stride;
+    const fmtSize = ext ? 40 : floating ? 18 : 16;
+    const header = new ArrayBuffer(28+fmtSize+(floating?12:0));
+    const v = new DataView(header);
+    const u16 = (p,x) => v.setUint16(p,x,true);
+    const u32 = (p,x) => v.setUint32(p,x,true);
+    v.setUint32(0,0x52494646); // RIFF
+    u32(4,header.byteLength-8+size+size%2);
+    v.setUint32(8,0x57415645); // WAVE
+    v.setUint32(12,0x666d7420);
+    u32(16,fmtSize); u16(20,type); u16(22,count);
+    u32(24,sampleRate); u32(28,sampleRate*stride); u16(32,stride); u16(34,bits);
+    if (ext) {
+      u16(36,22);
+      new Uint8Array(header,38,22).set(raw.extension);
+    }
+    let at = 20+fmtSize;
+    if (floating) {
+      v.setUint32(at,0x66616374); u32(at+4,4); u32(at+8,n);
+      at += 12;
+    }
+    v.setUint32(at,0x64617461); u32(at+4,size);
+    let samples;
+    if (raw) samples = new Uint8Array(raw.bytes,raw.data+start*stride,size);
+    else {
+      samples = new ArrayBuffer(size);
+      const out = new DataView(samples);
+      for (let i=0;i<n;i++) channels.forEach((c,j)=>out.setFloat32(i*stride+j*4,c[start+i],true));
+    }
+    return new Blob([header,samples,new Uint8Array(size%2)],{type:"audio/wav"});
+  }
+  const save = document.createElement("button"), range = document.createElement("p");
+  save.id = "save-loop";
+  save.type = "button";
+  save.className = "play-button";
+  save.textContent = "Save selected WAV";
+  range.id = "save-range";
+  save.setAttribute("aria-describedby",range.id);
+  document.querySelector(".comparison-foot").append(save,range);
+  save.onclick = () => {
+    if (!solution || reading) return;
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(loopFile(source,solution));
+    link.href = url;
+    link.download = "loop-"+solution.start+"-to-"+solution.end+"-exclusive.wav";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  };
   function update() {
     halt("Ready");
     const frame = id => Math.round($(id).valueAsNumber * source.sampleRate / 1000);
@@ -173,6 +245,12 @@
     update();
   }
   function syncPlayButtons() {
+    save.disabled = Boolean(reading) || !solution;
+    range.textContent = save.disabled ? "" :
+      "Frames " + solution.start + " to " + (solution.end-1) + " inclusive · " +
+      (solution.end-solution.start) + " frames at " + source.sampleRate + " Hz. " +
+      (source.raw ? "Source sample format. " : "32-bit float. ") +
+      "One dry pass, no preview gain or metadata. Start playback at low volume.";
     for (const button of markers) button.disabled = Boolean(reading) || !solution;
   }
   function cancelRead() {
@@ -214,7 +292,7 @@
       if (ticket !== fileVersion) return;
       const data = RepeatWav.decode(bytes);
       const last = data.channels[0].length;
-      imported = {...data, name:file.name, start:0, end: Math.min(last, Math.round(data.sampleRate*0.5)), radiusMs:5};
+      imported = {...data, raw:originalAudio(bytes), name:file.name, start:0, end: Math.min(last, Math.round(data.sampleRate*0.5)), radiusMs:5};
       let option = $("clip").querySelector('option[value="imported"]');
       if (!option) { option = new Option("", "imported"); $("clip").append(option); }
       option.textContent = file.name; $("clip").value = "imported";
