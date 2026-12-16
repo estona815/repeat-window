@@ -2,7 +2,7 @@
 
 A sampler loop can begin and end at the intended musical positions and still click each time it repeats. Repeat Window keeps the start marker fixed and searches for a smoother end within a time allowance you choose. The two players let you audition that trade-off on the same dry audio. The absolute end frame shown on screen is the first sample **excluded** from the loop.
 
-Open `index.html` directly in a current browser with Web Audio. Everything runs locally. A static web server also works. The three examples are synthesized in JavaScript and require no downloads.
+Open `index.html` directly in a current browser with Web Audio. Everything runs locally. A static web server also works. The built-in clips are synthesized in JavaScript. Select **Try a blind comparison** to stop the preview and open the [listening exercise](listen.html) in a new tab. It uses the built-in Pulse + Pad example, even if you opened your own WAV. Close that tab to return to your settings. See [the listening protocol](LISTEN.md).
 
 ## Try the examples with the jump limit off
 

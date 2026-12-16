@@ -405,6 +405,7 @@
   originalButton.addEventListener("click", () => play(originalButton));
   selectedButton.addEventListener("click", () => play(selectedButton));
   $("stop").addEventListener("click", () => halt());
+  $("blind-test").addEventListener("click", () => halt("Preview stopped for blind comparison"));
   window.addEventListener("pagehide", () => { cancelRead(); halt(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden) halt(); });
   function restore() {
