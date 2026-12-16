@@ -275,9 +275,42 @@
       source.sampleRate/1000 + " kHz · " + (source.channels[0].length/source.sampleRate).toFixed(3) + " s";
     update();
   }
+  // Index only over-range imports. Scrubbing inspects whole blocks plus two short edges.
+  const peakBlocks = new WeakMap();
+  function peakNotice(clip, start, end) {
+    if (!(clip.peak > 1)) return "";
+    const size = 1024;
+    let blocks = peakBlocks.get(clip);
+    if (!blocks) {
+      blocks = new Float32Array(Math.ceil(clip.channels[0].length / size));
+      for (const channel of clip.channels) {
+        for (let i = 0; i < channel.length; i++) {
+          const value = Math.abs(channel[i]);
+          if (value > blocks[i >> 10]) blocks[i >> 10] = value;
+        }
+      }
+      peakBlocks.set(clip, blocks);
+    }
+    let peak = 0;
+    for (let i = start; i < end;) {
+      if (i % size === 0 && i + size <= end) {
+        peak = Math.max(peak, blocks[i >> 10]);
+        i += size;
+      } else {
+        for (const channel of clip.channels) peak = Math.max(peak, Math.abs(channel[i]));
+        i++;
+      }
+    }
+    if (peak <= 1) return "The preview is scaled down for peaks outside this selection. ";
+    const db = 20 * Math.log10(peak);
+    const level = db < 0.01 ? "<0.01 dB above 0 dBFS" : "+" + db.toFixed(2) + " dBFS";
+    return "Warning: selected sample peak above full scale (" + level +
+      "). Preview is scaled down. The float WAV keeps this level and may clip on playback. ";
+  }
   function syncPlayButtons() {
     save.disabled = Boolean(reading) || !solution;
     range.textContent = save.disabled ? "" :
+      peakNotice(source, solution.start, solution.end) +
       "Frames " + solution.start + " to " + (solution.end-1) + " inclusive · " +
       (solution.end-solution.start) + " frames at " + source.sampleRate + " Hz. " +
       "Requested start " + solution.start + ", end " + solution.originalEnd + " (exclusive). Half frames round up. " +
