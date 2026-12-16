@@ -195,15 +195,22 @@
     return Number((2n * numerator + divisor) / (2n * divisor));
   }
   // Bind built-in controls to this navigation entry. Never store WAV bytes or names.
+  const drift = document.createElement("input");
+  drift.type = "checkbox";
+  drift.id = "drift";
+  const driftLabel = document.createElement("label");
+  driftLabel.append(drift, " Limit timing shift to 10 ms over 64 free repeats");
+  $("impact").before(driftLabel);
+  drift.addEventListener("input", update);
   let restoring = true;
-  const controls = ["clip","start-ms","end-ms","tolerance","limit"];
+  const controls = ["clip","start-ms","end-ms","tolerance","limit","drift"];
   for (const id of controls) $(id).autocomplete = "off";
   function remember() {
     if (restoring) return;
     const clip = $("clip").value;
     const loop = clip === "imported" ? {clip} : {
       clip, start:$("start-ms").value, end:$("end-ms").value,
-      tolerance:$("tolerance").value, limit:$("limit").checked
+      tolerance:$("tolerance").value, limit:$("limit").checked, drift:drift.checked
     };
     try { history.replaceState({...history.state, repeatWindow:loop}, ""); }
     catch { /* Storage restrictions must not block local analysis. */ }
@@ -214,8 +221,11 @@
     const frame = id => markerFrame($(id), source.sampleRate);
     try {
       if ($("start-ms").valueAsNumber < 0) throw new RangeError();
+      // Intersect both limits in input frames. Never round the budget up.
+      const tolerance = Math.floor(Number($("tolerance").value) * source.sampleRate / 1000);
+      const radius = drift.checked ? Math.min(tolerance, Math.floor(source.sampleRate * 10 / 64000)) : tolerance;
       solution = RepeatSeam.analyze(source.channels, frame("start-ms"), frame("end-ms"),
-        Math.floor(Number($("tolerance").value) * source.sampleRate / 1000), $("limit").checked);
+        radius, $("limit").checked);
     } catch {
       solution = null;
     }
@@ -386,6 +396,7 @@
     const builtIn = ["pad","mix","pulse","swap"].includes(entry?.clip);
     $("clip").value = builtIn ? entry.clip : "pad";
     $("limit").checked = builtIn && entry.limit === true;
+    drift.checked = builtIn && entry.drift === true;
     load(RepeatFixtures.make($("clip").value));
     if (builtIn) {
       $("start-ms").value = entry.start;
